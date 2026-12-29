@@ -18,8 +18,8 @@ const need=l=>60+(l-1)*35;
 const lvOf=xp=>{let l=1;while(xp>=need(l))xp-=need(l++);return{l,into:Math.floor(xp),need:need(l)}};
 const statOf=(l,sx)=>({str:5+l+Math.floor(sx[0]/25),vit:5+l+Math.floor(sx[1]/25),agi:5+l+Math.floor(sx[2]/25)});
 const power=(st,gear=[0,0,0])=>({atk:(8+st.str*2)*(1+gear[0]*.05),hp:Math.round((40+st.vit*6)*(1+gear[1]*.05)),crit:.09+Math.min(.07,st.agi*.0005)+Math.min(.06,gear[2]*.006),dodge:Math.min(.25,st.agi*.0015)});
-const fresh=()=>({v:1,t:0,base:0,uid:'',made:false,name:'勇者',kg:60,goal:2000,days:3,look:{hair:0,skin:0,long:false},xp:0,sx:[0,0,0],en:3,gold:0,gear:[0,0,0],stage:0,kills:{},logs:[],meals:{},done:{},week:'',pr:{},last:{},fx:'full',snd:true});
-let S=fresh(),tab='go',grp='w',ex='bench',pick=null,draft={},B=null,busy=false;
+const fresh=()=>({v:1,t:0,base:0,uid:'',made:false,name:'勇者',kg:60,goal:2000,pfc:null,days:3,look:{hair:0,skin:0,long:false},xp:0,sx:[0,0,0],en:3,gold:0,gear:[0,0,0],stage:0,kills:{},logs:[],meals:{},done:{},week:'',pr:{},last:{},fx:'full',snd:true});
+let S=fresh(),tab='go',sub='foe',grp='w',ex='bench',pick=null,draft={},B=null,busy=false;
 const me=()=>{const L=lvOf(S.xp),st=statOf(L.l,S.sx);return{...L,st,...power(st,S.gear)}};
 // 敵は「推奨レベルの標準的な自分」を基準に強さを決める
 function foe(n){const i=n%MON.length,cyc=Math.floor(n/MON.length),m=MON[i],lv=m.lv+cyc*22;let x=0;for(let l=1;l<lv;l++)x+=need(l);const p=power(statOf(lv,[x/3,x/3,x/3]));
@@ -46,15 +46,23 @@ const target=()=>foe(pick??S.stage);
 function scene(){const m=me(),f=B?.f||target();$('#bg').innerHTML=bgSVG(Math.floor(f.n/3));$('#hero').innerHTML=heroSVG(m.l,m.st,S.look);$('#mon').innerHTML=monSVG(f.i);$('#mon').style.opacity=1;$('#bars').hidden=!B}
 function draw(){hud();scene();FX.calm=S.fx==='calm'||matchMedia('(prefers-reduced-motion:reduce)').matches;FX.sound=S.snd;
  $('#tabs').innerHTML=TABS.map(([id,n,d])=>`<button data-tab="${id}" ${id===tab?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${n}</button>`).join('');
- panel.innerHTML=B?battleUI():{go:goUI,ex:exUI,eat:eatUI,log:logUI,me:meUI}[tab]();if(!B&&tab==='ex')est();
- for(const e of panel.querySelectorAll('input[id],select[id]'))if(draft[e.id]!=null)e.value=draft[e.id]}
+ panel.innerHTML=B?battleUI():{go:goUI,ex:exUI,eat:eatUI,log:logUI,me:meUI}[tab]();if(!B&&tab==='ex')est();sub=B?'foe':sub;
+ for(const e of panel.querySelectorAll('input[id],select[id]'))if(draft[e.id]!=null)e.value=draft[e.id];gsum()}
 const GEAR=[['鉄のグローブ','攻撃力'],['革のプロテクター','HP'],['風のシューズ','会心のはば']],gcost=n=>Math.round(60*1.45**n);
-function goUI(){const f=target(),m=me(),mx=Math.max(20,m.st.str,m.st.vit,m.st.agi);
+const totalXp=lv=>{let x=0;for(let l=1;l<lv;l++)x+=need(l);return x};
+const AREA=['夕焼けの荒野','みどりの湖畔','赤い夜の砂漠'];
+function goUI(){return`<div class="chips">${[['foe','次の相手'],['map','ロードマップ'],['gear','装備']].map(([k,n])=>`<button data-sub="${k}" aria-pressed="${k===sub}">${n}</button>`).join('')}</div>`+{foe:foeUI,map:mapUI,gear:gearUI}[sub]()}
+function foeUI(){const f=target(),m=me(),mx=Math.max(20,m.st.str,m.st.vit,m.st.agi);
  return`<h1>${f.n===S.stage?'次の相手':'もう一度戦う'}</h1><div class="foecard">${monSVG(f.i)}<div><b>${f.name}</b><p>${f.w}</p><p>推奨 Lv.${f.lv}　賞金 ${fmt(f.gold*(f.n<S.stage?.5:1))}</p></div></div>
  <button class="btn go" data-do="fight" ${S.en?'':'disabled'}>${S.en?'気合を1つ使って戦う':'気合がない。運動してためよう'}</button>
- <h2>${RANKS[rankOf(m.l)][1]}のからだ</h2>${[['ちから','str','攻撃力'],['たいりょく','vit','HP'],['すばやさ','agi','会心と回避']].map(([n,k,d])=>`<div class="stat"><span>${n}<small>${d}</small></span><div class="meter"><i style="width:${m.st[k]/mx*100}%"></i></div><b>${m.st[k]}</b></div>`).join('')}
- <h2>装備をきたえる</h2>${GEAR.map(([n,d],i)=>`<div class="row"><span><b>${n} +${S.gear[i]}</b><small>${d}が上がる</small></span><button class="btn sm" data-gear="${i}" ${S.gold<gcost(S.gear[i])||S.gear[i]>=20?'disabled':''}>${S.gear[i]>=20?'最大':fmt(gcost(S.gear[i]))+' 払う'}</button></div>`).join('')}
- <h2>モンスター図鑑</h2><div class="dex">${MON.map((q,i)=>{const cyc=Math.floor(S.stage/8),c=S.kills[i]||0,ok=i+cyc*8<=S.stage,n=ok?i+cyc*8:i+(cyc-1)*8,open=n>=0;return`<button data-pick="${n}" class="${c||ok?'':'no'}" ${open?'':'disabled'} aria-pressed="${f.n===n}">${monSVG(i)}<br>${c||ok?q.n:'？？？'}<br>${c?c+'体撃破':ok?'未撃破':'この先'}</button>`}).join('')}</div>`}
+ <h2>${RANKS[rankOf(m.l)][1]}のからだ</h2>${[['ちから','str','攻撃力'],['たいりょく','vit','HP'],['すばやさ','agi','会心と回避']].map(([n,k,d])=>`<div class="stat"><span>${n}<small>${d}</small></span><div class="meter"><i style="width:${m.st[k]/mx*100}%"></i></div><b>${m.st[k]}</b></div>`).join('')}`}
+function gearUI(){return`<h1>装備をきたえる</h1>${GEAR.map(([n,d],i)=>`<div class="row"><span><b>${n} +${S.gear[i]}</b><small>${d}が上がる</small></span><button class="btn sm" data-gear="${i}" ${S.gold<gcost(S.gear[i])||S.gear[i]>=20?'disabled':''}>${S.gear[i]>=20?'最大':fmt(gcost(S.gear[i]))+' 払う'}</button></div>`).join('')}`}
+// ロードマップ：いまの周の8体と、次の周の1体目。道は節の位置から引く
+function mapUI(){const H=116,cyc=Math.floor(S.stage/8),fs=[...Array(9)].map((_,i)=>foe(cyc*8+i)),X=i=>[17,30][i%2],at=S.stage%8,Y=i=>i*H+H/2;
+ const road=n=>{let d=`M${X(0)} ${Y(0)}`;for(let i=1;i<=n;i++)d+=`C${X(i-1)} ${Y(i-1)+H/2} ${X(i)} ${Y(i)-H/2} ${X(i)} ${Y(i)}`;return d};
+ return`<h1>ボスまであと${8-at}体</h1><p>${cyc?cyc+1+'周目。':''}倒した相手とは、タップでもう一度戦えます。</p><div class="map" style="height:${9*H}px"><svg viewBox="0 0 100 ${9*H}" preserveAspectRatio="none" aria-hidden="true"><path d="${road(8)}" class="ahead"/>${at?`<path d="${road(at)}" class="past"/>`:''}</svg>
+ ${fs.map((f,i)=>{const past=f.n<S.stage,now=f.n===S.stage,left=totalXp(f.lv)-S.xp,area=i===0||Math.floor(f.n/3)!==Math.floor((f.n-1)/3);
+  return`<button data-pick="${f.n}" ${past||now?'':'disabled'} class="node ${past?'past':now?'now':''} ${f.boss?'boss':''}" style="top:${i*H}px;height:${H}px;--x:${X(i)}%"><span class="face">${monSVG(f.i)}</span><span class="tag">${f.boss?'<small class="area">ボス</small>':area?`<small class="area">${AREA[Math.floor(f.n/3)%3]}</small>`:''}<b>${f.name}</b><small>推奨 Lv.${f.lv}　賞金 ${fmt(f.gold)}</small><small class="st">${past?`撃破ずみ（通算${S.kills[f.i]||1}体）`:now?'いまここ':left>0?`推奨Lvまで あと${fmt(left)} XP`:'レベルは足りている'}</small></span></button>`}).join('')}</div>`}
 const field=(id,l,v,min,max,step=1)=>`<label for="${id}">${l}<input id="${id}" type="number" inputmode="decimal" value="${v}" min="${min}" max="${max}" step="${step}"></label>`;
 function exUI(){const e=exOf(ex),l=S.last[ex]||{},w=l.w??40,r=l.r??10,s=l.s??3,m=l.m??30;
  return`<h1>きょうの運動を記録</h1><div class="chips">${GROUP.map(([g,n])=>`<button data-grp="${g}" aria-pressed="${g===grp}">${n}</button>`).join('')}</div>
@@ -72,14 +80,29 @@ function calc(){const e=exOf(ex),o={id:ex,w:num('xw',0),r:num('xr',0),s:num('xs'
 function est(){const c=calc(),e=$('#est');if(e)e.textContent=c.xp?`+${c.xp} XP${c.kcal?`　消費 約${c.kcal} kcal`:''}${c.pr?'　自己ベスト更新！':''}`:'数字を入れてください'}
 const desc=q=>{const e=exOf(q.id);return e.k==='c'?q.m+'分':e.k==='r'?'しっかり休んだ':(e.k==='w'?q.w+'kg × ':'')+q.r+(e.k==='h'?'秒':'回')+' × '+q.s+'セット'};
 const logs=a=>a.slice().reverse().map(q=>`<div class="row"><span><b>${exOf(q.id).n}</b>${q.pr?' <b style="color:var(--red)">自己ベスト</b>':''}<small>${q.d===day()?'':local(q.d).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'})+'　'}${desc(q)}　+${q.xp} XP</small></span><button class="btn sm" data-del="${q.t}">消す</button></div>`).join('');
-const eaten=()=>(S.meals[day()]||[]).reduce((a,q)=>a+q.k,0);
-const judge=k=>{const r=Math.abs(k/S.goal-1);return r<=.1?['ぴったり！',45,2]:r<=.2?['おしい！',25,1]:['記録できた',10,0]};
-function eatUI(){const k=eaten(),done=S.done[day()],mx=S.goal*1.5,burn=S.logs.filter(q=>q.d===day()).reduce((a,q)=>a+(q.kcal||0),0);
- return`<h1>きょうのカロリー</h1><div class="kcal">${fmt(k)} <small>/ 目標 ${fmt(S.goal)} kcal</small></div><div class="kbar"><i style="width:${Math.min(100,k/mx*100)}%"></i><u style="left:60%;width:13.33%"></u></div>
- <p class="note">緑の範囲（目標の±10%）で1日を終えると大きく成長。少なすぎても多すぎてもボーナスは減ります。運動での消費は約${fmt(burn)} kcal。</p>
- ${done?`<p class="est">きょうは確定ずみ：${done.r}　+${done.xp} XP</p>`:`<form id="fme"><div class="fields"><label for="mn">食べたもの<input id="mn" maxlength="30" placeholder="昼ごはん" autocomplete="off"></label>${field('mk','カロリー（kcal）','',1,5000)}</div><button class="btn">追加する</button></form><div class="chips" style="margin-top:14px">${[['おにぎり',180],['プロテイン',120],['サラダチキン',115],['定食',750],['ラーメン',800]].map(([n,c])=>`<button data-meal="${n}|${c}">${n} ${c}</button>`).join('')}</div>`}
- ${(S.meals[day()]||[]).map((q,i)=>`<div class="row"><span><b>${esc(q.n)}</b></span>${fmt(q.k)} kcal ${done?'':`<button class="btn sm" data-mdel="${i}">消す</button>`}</div>`).join('')}
- ${done||!k?'':'<br><button class="btn go" data-do="meal">1日の食事を確定する</button>'}`}
+/* ---- 食事：カロリー40点＋PFC各20点。目標の±10%以内なら満点、±50%で0点 ---- */
+const KC=[4,9,4],MAC=['たんぱく質','脂質','炭水化物'],BAL=[['バランス',[.2,.25,.55]],['高たんぱく',[.3,.25,.45]],['ローファット',[.3,.15,.55]],['糖質ひかえめ',[.3,.4,.3]]];
+const grams=(k,b)=>b.map((q,i)=>Math.round(k*q/KC[i]));
+const pfc=()=>S.pfc||grams(S.goal,BAL[0][1]);
+const kcalOf=a=>Math.round(a.reduce((t,g,i)=>t+g*KC[i],0));
+const eaten=(d=day())=>(S.meals[d]||[]).reduce((a,q)=>[a[0]+q.k,a[1]+(q.p||0),a[2]+(q.f||0),a[3]+(q.c||0)],[0,0,0,0]);
+const near=(v,g)=>g>0?clamp(1-(Math.abs(v/g-1)-.1)/.4,0,1):0;
+const judge=d=>{const e=eaten(d),g=[S.goal,...pfc()],pt=Math.round(e.reduce((t,v,i)=>t+near(v,g[i])*(i?20:40),0));return{pt,xp:10+Math.round(pt*.6),en:pt>=90?2:pt>=60?1:0}};
+const FOOD=[['おにぎり',180,3,1,39],['プロテイン',120,24,1.5,3],['サラダチキン',115,24,1.5,1],['ゆで卵',75,6.5,5,.2],['定食',750,30,22,105],['ラーメン',800,30,28,105]].map(([n,k,p,f,c])=>({n,k,p,f,c}));
+const quick=()=>{const o=[],seen=new Set();for(const d of Object.keys(S.meals).sort().reverse())for(const q of S.meals[d].slice().reverse())if(q.n!=='食事'&&!seen.has(q.n)&&o.length<6){seen.add(q.n);o.push(q)}return[...o,...FOOD.filter(q=>!seen.has(q.n))]};
+const g1=n=>(Math.round(n*10)/10).toLocaleString('ja-JP');
+const goalForm=()=>`<form id="fgo"><div class="fields">${field('pg','カロリー（kcal）',S.goal,1200,6000)}${pfc().map((g,i)=>field('g'+i,MAC[i]+'（g）',g,1,900)).join('')}</div><p class="note" id="gsum"></p>
+ <label>割合からPFCを自動で決める</label><div class="chips">${BAL.map(([n,b],i)=>`<button type="button" data-bal="${i}">${n} ${b.map(q=>Math.round(q*100)).join(':')}</button>`).join('')}</div><button type="button" class="btn sm" data-do="fit">カロリーをPFCの合計に合わせる</button><br><br><button class="btn go">目標を保存する</button></form>`;
+function gsum(){const e=$('#gsum');if(!e)return;const t=kcalOf([0,1,2].map(i=>num('g'+i,0))),k=num('pg',0);e.textContent=`PFCの合計は ${fmt(t)} kcal。`+(k&&Math.abs(t/k-1)>.05?`カロリーの目標と${fmt(Math.abs(t-k))} kcalずれています。`:'カロリーの目標と合っています。')}
+function eatUI(){const e=eaten(),g=[S.goal,...pfc()],done=S.done[day()],j=judge(),list=S.meals[day()]||[],burn=S.logs.filter(q=>q.d===day()).reduce((a,q)=>a+(q.kcal||0),0),y=day(1),old=S.meals[y]?.length&&!S.done[y];
+ return`${old?`<div class="foecard" style="display:block"><p style="margin:0 0 10px"><b>きのうの食事がまだ確定していません</b>${judge(y).pt}点　+${judge(y).xp} XP</p><button class="btn sm" data-do="mealY">きのうの分を確定する</button></div>`:''}<h1>きょうの食事</h1>
+ ${['カロリー',...MAC].map((n,i)=>{const u=i?'g':'kcal',d=g[i]-e[i];return`<div class="mac"><b>${n}</b><span><b>${g1(e[i])}</b> / ${fmt(g[i])} ${u}</span><small>${near(e[i],g[i])===1?'目標どおり':d>0?`あと${g1(d)} ${u}`:`${g1(-d)} ${u}オーバー`}</small><div class="kbar"><i style="width:${Math.min(100,e[i]/g[i]/1.5*100)}%"></i><u style="left:60%;width:13.33%"></u></div></div>`}).join('')}
+ <p class="score">${done?`<b>${esc(done.r)}</b> で確定ずみ　+${done.xp} XP`:list.length?`いま確定すると <b>${j.pt}点</b>　+${j.xp} XP${j.en?`　気合+${j.en}`:''}`:'食べたものを追加すると、点数が出ます'}</p>
+ ${done||!list.length?'':'<button class="btn go" data-do="meal">1日の食事を確定する</button>'}
+ <details id="dgo" ${draft.dgo?'open':''}><summary>目標のカロリーとPFCを変える</summary>${goalForm()}</details>
+ ${done?'':`<h2>食べたものを追加</h2><form id="fme"><label for="mn">名前<input id="mn" maxlength="30" placeholder="昼ごはん" autocomplete="off"></label><br><div class="fields">${field('mk','カロリー（kcal）','',0,5000)}${MAC.map((n,i)=>field('m'+i,n+'（g）','',0,500,.1)).join('')}</div><p class="note">PFCだけ入れれば、カロリーは自動で計算します。</p><button class="btn">追加する</button></form><div class="chips" style="margin-top:16px">${quick().map((q,i)=>`<button data-meal="${i}">${esc(q.n)} ${fmt(q.k)}</button>`).join('')}</div>`}
+ ${list.length?'<h2>きょう食べたもの</h2>':''}${list.map((q,i)=>`<div class="row"><span><b>${esc(q.n)}</b><small>${q.p==null?'PFCは未入力':`P ${g1(q.p)}　F ${g1(q.f)}　C ${g1(q.c)}`}</small></span>${fmt(q.k)} kcal ${done?'':`<button class="btn sm" data-mdel="${i}">消す</button>`}</div>`).join('')}
+ <p class="note" style="margin-top:20px">緑の範囲（目標の±10%）に入ると満点で、離れるほど点が下がります。配点はカロリー40点、PFCが20点ずつ。少なすぎても減点です。候補の数値は目安です。運動での消費は約${fmt(burn)} kcal。</p>`}
 const weekDays=()=>{const w=(new Date().getDay()+6)%7;return[...Array(7)].map((_,i)=>day(w-i))};
 const active=d=>S.logs.some(q=>q.d===d&&q.id!=='rest');
 function logUI(){const w=weekDays(),n=w.filter(active).length,h=[...Array(14)].map((_,i)=>S.logs.filter(q=>q.d===day(13-i)).reduce((a,q)=>a+q.xp,0)),mx=Math.max(1,...h),pr=Object.entries(S.pr);
@@ -87,9 +110,10 @@ function logUI(){const w=weekDays(),n=w.filter(active).length,h=[...Array(14)].m
  <h2>14日間の経験値</h2><div class="hist" role="img" aria-label="14日間の合計${h.reduce((a,b)=>a+b)}XP">${h.map(v=>`<i style="height:${v/mx*100}%" title="${v} XP"></i>`).join('')}</div><div class="hx"><span>2週間前</span><span>最高 ${Math.max(...h)} XP</span><span>きょう</span></div>
  ${pr.length?`<h2>自己ベスト</h2>${pr.map(([id,p])=>`<div class="row"><span><b>${exOf(id).n}</b></span>${desc({...p,id})}</div>`).join('')}`:''}
  <h2>これまでの運動</h2>${logs(S.logs.slice(-60))||'<p>運動を記録するとここに並びます。</p>'}`}
-const profile=()=>`<div class="fields"><label for="pn">名前<input id="pn" maxlength="10" value="${esc(S.name)}" autocomplete="off"></label>${field('pk','体重（kg）',S.kg,30,250,.1)}</div><div class="fields">${field('pg','目標摂取カロリー（kcal/日）',S.goal,1200,6000,10)}${field('pd','週の運動日数',S.days,1,7)}</div>
+const profile=first=>`<div class="fields"><label for="pn">名前<input id="pn" maxlength="10" value="${esc(S.name)}" autocomplete="off"></label>${field('pk','体重（kg）',S.kg,30,250,.1)}</div><div class="fields">${first?field('pg','目標カロリー（kcal/日）',S.goal,1200,6000):''}${field('pd','週の運動日数',S.days,1,7)}</div>
  <label>髪の色</label><div class="chips">${['黒','赤茶','金','青緑'].map((n,i)=>`<button type="button" data-look="hair|${i}" aria-pressed="${S.look.hair===i}">${n}</button>`).join('')}<button type="button" data-look="long|${S.look.long?'':1}" aria-pressed="${S.look.long}">ロング</button></div><label>肌の色</label><div class="chips">${['明るい','小麦','濃い'].map((n,i)=>`<button type="button" data-look="skin|${i}" aria-pressed="${S.look.skin===i}">${n}</button>`).join('')}</div>`;
 function meUI(){return`<h1>自分の設定</h1><form id="fpr">${profile()}<button class="btn go">保存する</button></form>
+ <h2>1日の目標</h2>${goalForm()}
  <h2>演出を試す</h2><p>記録には影響しません。</p><div class="chips"><button data-do="demoLv">レベルアップ</button><button data-do="demoRank">進化</button><button data-do="demoKill">撃破</button><button data-do="demoBoss">ボス撃破</button></div>
  <h2>音と演出</h2><div class="chips"><button data-do="snd" aria-pressed="${S.snd}">効果音</button><button data-do="fx" aria-pressed="${S.fx==='full'}">派手な演出（光と揺れ）</button></div>
  <h2>データ</h2><p>${ref?'記録は自分のアカウントに保存され、別の端末でも続きから遊べます。':'いまはこの端末のブラウザにだけ保存しています。'}</p><button class="btn sm" data-do="reset">最初からやり直す</button>
@@ -183,10 +207,11 @@ async function win(sp){const f=B.f,first=!S.kills[f.i],g=Math.round(f.gold*(f.n<
  open(`<div class="card"><h2>${f.name}を倒した</h2><p class="loot"><span>賞金</span><span>+${fmt(g)}</span></p>${first?'<p class="loot"><span>モンスター図鑑</span><span>新しく登録</span></p>':''}${adv?`<p class="loot"><span>次の相手</span><span>${foe(S.stage).name}</span></p>`:''}<button class="btn go" data-do="close">つぎへ</button></div>`);over.querySelector('button').focus();draw()}
 function lose(){const f=B.f;SFX.lose();end();draw();open(`<div class="card"><h2>あと一歩だった</h2><p>${f.name}の推奨は Lv.${f.lv}、いまは Lv.${me().l}。運動を記録すれば、次はもっと強い自分で挑めます。</p><button class="btn go" data-do="train">運動を記録する</button><button class="btn" data-do="close">もどる</button></div>`)}
 /* ---- 初回 ---- */
-function intro(){open(`<div class="card"><h2>キンニク冒険記</h2><p>現実の運動だけが、あなたのレベルを上げます。鍛えた体で、怠け心のモンスターを倒そう。</p><form id="fst">${profile()}<button class="btn go">冒険をはじめる</button></form><p class="note" style="margin:14px 0 0">目標カロリーは食べる量の目標です。あとから変えられます。</p></div>`)}
-function readProfile(){S.name=$('#pn').value.trim()||'勇者';for(const[id,k,d]of[['pk','kg',60],['pg','goal',2000],['pd','days',3]])S[k]=num(id,d)||d}
+function intro(){open(`<div class="card"><h2>キンニク冒険記</h2><p>現実の運動だけが、あなたのレベルを上げます。鍛えた体で、怠け心のモンスターを倒そう。</p><form id="fst">${profile(1)}<button class="btn go">冒険をはじめる</button></form><p class="note" style="margin:14px 0 0">目標カロリーは食べる量の目標です。PFC（たんぱく質・脂質・炭水化物）は自動で決まり、「食事」でいつでも変えられます。</p></div>`)}
+function readProfile(){S.name=$('#pn').value.trim()||'勇者';for(const[id,k,d]of[['pk','kg',60],['pg','goal',S.goal],['pd','days',3]])S[k]=num(id,d)||d}
 const DO={fight,close(){close();draw()},train(){close();tab='ex';draw()},flee(){if(!B||B.phase==='anim'||busy)return;end();save();draw();toast('うまく逃げきった')},
- meal(){const k=eaten(),[r,xp,en]=judge(k);if(S.done[day()])return;lastXp=S.xp;gain(()=>{S.done[day()]={r,xp,k};S.xp+=xp;S.sx=S.sx.map(v=>v+xp/3);S.en=Math.min(15,S.en+en)});toast(r+(en?` 気合+${en}`:''))},
+ meal(d=day()){if(S.done[d]||!S.meals[d]?.length)return;const j=judge(d),k=eaten(d)[0];lastXp=S.xp;gain(()=>{S.done[d]={r:j.pt+'点',pt:j.pt,xp:j.xp,k};S.xp+=j.xp;S.sx=S.sx.map(v=>v+j.xp/3);S.en=Math.min(15,S.en+j.en)});toast(j.pt+'点！'+(j.en?` 気合+${j.en}`:''))},
+ mealY(){DO.meal(day(1))},fit(){const t=clamp(kcalOf([0,1,2].map(i=>num('g'+i,0))),1200,6000);$('#pg').value=draft.pg=t;gsum()},
  snd(){S.snd=!S.snd;save();draw()},fx(){S.fx=S.fx==='full'?'calm':'full';save();draw()},
  demoLv(){const o=me(),n={...o,l:o.l+1,st:statOf(o.l+1,S.sx.map(v=>v+80))};levelUp(o,n)},
  demoRank(){const o=me(),nx=RANKS[Math.min(4,rankOf(o.l)+1)][0],r=rankOf(o.l);if(r>3)return DO.demoLv();let x=0;for(let l=1;l<nx;l++)x+=need(l);levelUp(o,{l:nx,st:statOf(nx,[x/3,x/3,x/3])})},
@@ -196,18 +221,21 @@ const DO={fight,close(){close();draw()},train(){close();tab='ex';draw()},flee(){
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SFX.wake();const d=b.dataset;
  if(b.id==='act'){if(e.detail===0)act();return}if(b.id==='spc'){if(B?.phase==='aim'&&B.g>=100)strike(true);return}
  if(d.do)DO[d.do]();else if(d.tab){if(B||busy)return;tab=d.tab;pick=null;draft={};draw();panel.scrollTop=0}
- else if(d.pick){pick=+d.pick;draw();panel.scrollTop=0}else if(d.gear){const i=+d.gear,c=gcost(S.gear[i]);if(S.gold>=c&&S.gear[i]<20){S.gold-=c;S.gear[i]++;save();draw();SFX.guard();const[x,y]=center($('#hero'));FX.burst(x,y,40,{k:'star',s:16});toast(GEAR[i][0]+'を強化した')}}
+ else if(d.sub){sub=d.sub;draw();panel.scrollTop=0;panel.querySelector('.node.now')?.scrollIntoView({block:'center'})}
+ else if(d.bal){const k=num('pg',0)||S.goal;grams(k,BAL[+d.bal][1]).forEach((g,i)=>{$('#g'+i).value=draft['g'+i]=g});gsum()}
+ else if(d.pick){pick=+d.pick;sub='foe';draw();panel.scrollTop=0}else if(d.gear){const i=+d.gear,c=gcost(S.gear[i]);if(S.gold>=c&&S.gear[i]<20){S.gold-=c;S.gear[i]++;save();draw();SFX.guard();const[x,y]=center($('#hero'));FX.burst(x,y,40,{k:'star',s:16});toast(GEAR[i][0]+'を強化した')}}
  else if(d.grp){grp=d.grp;ex=EX.find(q=>inGroup(q,grp)).id;draft={};draw()}else if(d.del)delEx(+d.del);
- else if(d.meal){const[n,k]=d.meal.split('|');addMeal(n,+k)}else if(d.mdel){S.meals[day()].splice(+d.mdel,1);save();draw()}
+ else if(d.meal){addMeal(quick()[+d.meal])}else if(d.mdel){S.meals[day()].splice(+d.mdel,1);save();draw()}
  else if(d.look){const[k,v]=d.look.split('|');S.look[k]=k==='long'?!!v:+v;b.closest('form').querySelectorAll(`[data-look^=${k}]`).forEach(q=>q.setAttribute('aria-pressed',k==='long'?!!v:q===b));if(k==='long')b.dataset.look='long|'+(v?'':1);scene();if(S.made)save()}});
-function addMeal(n,k){const d=day();(S.meals[d]??=[]).push({n,k});const ks=Object.keys(S.meals).sort();while(ks.length>60)delete S.meals[ks.shift()];const dk=Object.keys(S.done).sort();while(dk.length>400)delete S.done[dk.shift()];delete draft.mn;delete draft.mk;save();draw();SFX.coin()}
-document.addEventListener('submit',e=>{e.preventDefault();SFX.wake();const id=e.target.id;if(id==='fex')addEx();else if(id==='fme'){const k=Math.round(num('mk',0));if(!k)return toast('カロリーを入れてください');addMeal($('#mn').value.trim()||'食事',k)}else if(id==='fpr'||id==='fst'){readProfile();S.made=true;draft={};save();if(id==='fst')close();draw();toast(id==='fst'?'まずは一戦。気合は3つあります':'保存しました')}});
-document.addEventListener('input',e=>{if(e.target.id&&e.target.id!=='xsel')draft[e.target.id]=e.target.value;if(tab==='ex')est()});
+function addMeal(q){const d=day();if(S.done[d])return draw();(S.meals[d]??=[]).push({...q});const ks=Object.keys(S.meals).sort();while(ks.length>60)delete S.meals[ks.shift()];const dk=Object.keys(S.done).sort();while(dk.length>400)delete S.done[dk.shift()];for(const k of['mn','mk','m0','m1','m2'])delete draft[k];save();draw();SFX.coin()}
+document.addEventListener('submit',e=>{e.preventDefault();SFX.wake();const id=e.target.id;if(id==='fex')addEx();else if(id==='fme'){const m=[0,1,2].map(i=>num('m'+i,0)),has=m.some(Boolean),k=Math.round(num('mk',0))||kcalOf(m);if(!k)return toast('カロリーかPFCを入れてください');addMeal({n:$('#mn').value.trim()||'食事',k,...(has?{p:m[0],f:m[1],c:m[2]}:{})})}else if(id==='fgo'){S.goal=num('pg',0)||S.goal;S.pfc=[0,1,2].map(i=>num('g'+i,0)||1);draft={};save();draw();toast('目標を保存しました')}else if(id==='fpr'||id==='fst'){readProfile();if(id==='fst')S.pfc=grams(S.goal,BAL[0][1]);S.made=true;draft={};save();if(id==='fst')close();draw();toast(id==='fst'?'まずは一戦。気合は3つあります':'保存しました')}});
+document.addEventListener('input',e=>{if(e.target.id&&e.target.id!=='xsel')draft[e.target.id]=e.target.value;if(tab==='ex')est();gsum()});
+document.addEventListener('toggle',e=>{if(e.target.id==='dgo')draft.dgo=e.target.open},true);
 document.addEventListener('change',e=>{if(e.target.id==='xsel'){ex=e.target.value;draft={};draw();$('#xsel').focus()}});
 document.addEventListener('pointerdown',e=>{if(e.target.closest('#act')){e.preventDefault();act()}});
 document.addEventListener('keydown',e=>{if(B&&!busy&&(e.key===' '||e.key==='Enter')&&!e.target.closest?.('[data-do],#spc')){e.preventDefault();if(!e.repeat)act()}});
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({tab,grp,ex,draft}));
-async function start(d={}){if(d.tab){tab=d.tab;grp=d.grp;ex=d.ex;draft=d.draft||{}}await load();if(S.pend){S.pend=0;S.en++;save()}draw();if(!S.made){intro();for(const k in draft){const e=over.querySelector('#'+k);if(e)e.value=draft[k]}}}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({tab,sub,grp,ex,draft}));
+async function start(d={}){if(d.tab){tab=d.tab;sub=d.sub||'foe';grp=d.grp;ex=d.ex;draft=d.draft||{}}await load();if(S.pend){S.pend=0;S.en++;save()}draw();if(!S.made){intro();for(const k in draft){const e=over.querySelector('#'+k);if(e)e.value=draft[k]}}}
 scene();hud();
 if(hot?.ready)hot.ready(start);else start(hot?.data??{});
 }
