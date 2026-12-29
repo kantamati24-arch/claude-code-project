@@ -1,22 +1,17 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <title>キンニク冒険記</title>
-<meta name="claude:search" content="筋トレや有酸素運動、食事のカロリーとPFCを記録し、自分で決めた目標に近づけると分身が育ち、怠け心のモンスターを倒していくフィットネスRPG。夕焼けの荒野を舞台にした太い輪郭線の漫画風。タイミングよくタップして戦い、撃破とレベルアップで派手な演出が出る。敵のロードマップつき。Workout tracker game, habit RPG, fitness quest.">
+<meta name="claude:search" content="筋トレや有酸素運動、食事のカロリーとPFCを記録し、自分で決めた目標に近づけると分身が育つフィットネスRPG。怠け心の妖怪が住む「なまけの塔」を1階ずつ登る。陰影のついたドット絵とコマンド窓の画面で、撃破するとモンスターがドット単位で弾け飛ぶ。Workout tracker game, habit RPG, pixel art fitness quest.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&display=swap">
 <link rel="stylesheet" href="game.css"></head><body>
 <div id="app">
- <section id="stage" aria-label="冒険の舞台">
-  <div id="bg"></div>
-  <div id="zoom"><div id="hero" class="unit"></div><div id="beams"></div><div id="mon" class="unit"></div></div>
-  <div id="hud"><div class="who"><b id="lv"></b><span id="nm"></span><div class="xp"><i id="xpb"></i></div><small id="xpt"></small></div>
-   <div class="purse"><span id="en" title="気合：バトルに使う"></span><span id="gd"></span></div></div>
-  <div id="bars" hidden><div class="hp"><span>自分</span><div><i id="php"></i></div><b id="phn"></b></div><div class="hp foe"><span id="mnm"></span><div><i id="mhp"></i></div><b id="mhn"></b></div></div>
-  <div id="ring" hidden></div><div id="pops"></div>
- </section>
- <main id="panel" tabindex="-1"><h1>キンニク冒険記</h1><p>冒険の記録を読みこんでいます…</p></main>
- <nav id="tabs" aria-label="メニュー"></nav>
+ <section id="stage" aria-label="冒険の舞台"><canvas id="bg"></canvas><canvas id="beams" hidden></canvas><canvas id="mon" class="unit"></canvas><canvas id="hero" class="unit"></canvas><div id="ring" hidden></div><div id="pops"></div></section>
+ <header id="status" class="win"><div><b id="lv"></b><span id="nm"></span><span id="en"></span><span id="gd"></span></div><div class="gauge"><i id="xpb"></i></div><small id="xpt"></small></header>
+ <div id="bars" hidden><div class="win"><span id="pnm"></span><b id="phn"></b><div class="gauge"><i id="php"></i></div></div><div class="win foe"><span id="mnm"></span><b id="mhn"></b><div class="gauge"><i id="mhp"></i></div></div></div>
+ <main id="dock"><div class="win"><p>塔の扉をあけています…</p></div></main>
+ <div id="veil" hidden></div><section id="panel" class="win" hidden tabindex="-1"></section>
 </div>
-<div id="flash"></div><div id="over" hidden></div><canvas id="fx" aria-hidden="true"></canvas><div id="toast" role="status"></div>
-<script src="sprites.js"></script><script src="fx.js"></script><script src="game.js"></script>
+<div id="flash"></div><div id="over" hidden></div><canvas id="fx" aria-hidden="true"></canvas><div id="toast" class="win" role="status"></div>
+<script src="pixel.js"></script><script src="hero.js"></script><script src="monsters.js"></script><script src="rooms.js"></script><script src="fx.js"></script><script src="game.js"></script>
 </body></html>
